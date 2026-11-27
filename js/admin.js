@@ -1316,31 +1316,71 @@ function readQuestionImageAsBase64(file) {
     });
 }
 
+
 async function uploadSelectedQuestionImage() {
     const input = adminElement("question-image-file");
     const file = input?.files?.[0];
-    if (!file) return adminElement("question-image-url").value.trim();
 
-    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    if (!file) {
+        return adminElement("question-image-url").value.trim();
+    }
+
+    const allowedTypes = [
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "image/gif"
+    ];
+
     if (!allowedTypes.includes(file.type)) {
         throw new Error("รองรับเฉพาะไฟล์ JPG, PNG, WEBP และ GIF");
     }
+
     if (file.size > 3 * 1024 * 1024) {
         throw new Error("รูปภาพมีขนาดเกิน 3 MB กรุณาเลือกรูปที่มีขนาดเล็กลง");
     }
 
     const base64 = await readQuestionImageAsBase64(file);
-    const response = await GGNApi.request("admin.image.upload", {
-        fileName: file.name,
-        mimeType: file.type,
-        base64: base64
-    }, { timeout: 90000, retry: false });
-    const data = adminCheckResponse(response);
-    const imageUrl = data?.questionImageUrl || "";
-    if (!imageUrl) throw new Error("อัปโหลดสำเร็จแต่ไม่ได้รับ URL รูปภาพจากระบบ");
+
+    const response = await GGNApi.request(
+        "admin.image.upload",
+        {
+            fileName: file.name,
+            mimeType: file.type,
+            base64: base64
+        },
+        {
+            timeout: 90000,
+            retry: false
+        }
+    );
+
+    const checked = adminCheckResponse(response);
+
+    // รองรับ Response ทั้งแบบมี data ซ้อน และไม่มี data ซ้อน
+    const result = checked?.data || checked;
+
+    const imageUrl =
+        result?.questionImageUrl ||
+        result?.data?.questionImageUrl ||
+        "";
+
+    if (!imageUrl) {
+        console.error(
+            "[GGN Admin] Image upload response:",
+            response
+        );
+
+        throw new Error(
+            "อัปโหลดรูปภาพแล้ว แต่ไม่พบ URL จาก Backend กรุณาตรวจสอบ API Response"
+        );
+    }
+
     adminElement("question-image-url").value = imageUrl;
+
     return imageUrl;
 }
+
 
 
 function getQuestionFormData() {
