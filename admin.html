@@ -644,16 +644,32 @@
           </div>
 
           <div class="form-group">
-            <label for="question-image-url" class="form-label">
-              URL รูปภาพประกอบ
+            <label for="question-image-file" class="form-label">
+              รูปภาพประกอบคำถาม
             </label>
-            <input type="url"
-                   id="question-image-url"
-                   name="questionImageUrl"
+            <input type="file"
+                   id="question-image-file"
                    class="form-control"
-                   placeholder="https://...">
+                   accept="image/jpeg,image/png,image/webp,image/gif">
             <div class="form-hint">
-              เว้นว่างได้หากไม่มีรูปภาพประกอบ
+              เลือกรูปจากคอมพิวเตอร์ได้โดยตรง รองรับ JPG, PNG, WEBP และ GIF ขนาดไม่เกิน 3 MB
+            </div>
+            <img id="question-image-preview"
+                 alt="ตัวอย่างรูปภาพประกอบ"
+                 hidden
+                 style="display:none;max-width:100%;max-height:240px;object-fit:contain;margin-top:12px;border:1px solid #ddd;border-radius:8px;padding:4px;">
+            <button type="button"
+                    id="btn-remove-question-image"
+                    class="btn btn-outline"
+                    hidden
+                    style="display:none;margin-top:8px;">
+              ลบรูปภาพที่เลือก
+            </button>
+            <input type="hidden"
+                   id="question-image-url"
+                   name="questionImageUrl">
+            <div class="form-hint">
+              รูปจะถูกจัดเก็บใน Google Drive ของระบบ และบันทึกข้อมูลอ้างอิงไว้กับข้อสอบ
             </div>
           </div>
 

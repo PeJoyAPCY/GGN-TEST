@@ -1248,6 +1248,10 @@ function openQuestionModal(question = null) {
     adminElement("question-image-url").value =
         question?.questionImageUrl || "";
 
+    const imageFileInput = adminElement("question-image-file");
+    if (imageFileInput) imageFileInput.value = "";
+    renderQuestionImagePreview(question?.questionImageUrl || "");
+
     adminElement("choice-a").value =
         question?.choiceA || "";
 
@@ -1276,6 +1280,66 @@ function openQuestionModal(question = null) {
 function closeQuestionModal() {
     adminShow("question-modal", false);
     GGNAdmin.currentQuestion = null;
+}
+
+
+function renderQuestionImagePreview(source) {
+    const preview = adminElement("question-image-preview");
+    const removeButton = adminElement("btn-remove-question-image");
+    if (!preview) return;
+
+    if (source) {
+        preview.src = source;
+        preview.hidden = false;
+        preview.style.display = "block";
+        if (removeButton) {
+            removeButton.hidden = false;
+            removeButton.style.display = "inline-flex";
+        }
+    } else {
+        preview.removeAttribute("src");
+        preview.hidden = true;
+        preview.style.display = "none";
+        if (removeButton) {
+            removeButton.hidden = true;
+            removeButton.style.display = "none";
+        }
+    }
+}
+
+function readQuestionImageAsBase64(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || "").split(",")[1] || "");
+        reader.onerror = () => reject(new Error("อ่านไฟล์รูปภาพไม่สำเร็จ"));
+        reader.readAsDataURL(file);
+    });
+}
+
+async function uploadSelectedQuestionImage() {
+    const input = adminElement("question-image-file");
+    const file = input?.files?.[0];
+    if (!file) return adminElement("question-image-url").value.trim();
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    if (!allowedTypes.includes(file.type)) {
+        throw new Error("รองรับเฉพาะไฟล์ JPG, PNG, WEBP และ GIF");
+    }
+    if (file.size > 3 * 1024 * 1024) {
+        throw new Error("รูปภาพมีขนาดเกิน 3 MB กรุณาเลือกรูปที่มีขนาดเล็กลง");
+    }
+
+    const base64 = await readQuestionImageAsBase64(file);
+    const response = await GGNApi.request("admin.image.upload", {
+        fileName: file.name,
+        mimeType: file.type,
+        base64: base64
+    }, { timeout: 90000, retry: false });
+    const data = adminCheckResponse(response);
+    const imageUrl = data?.questionImageUrl || "";
+    if (!imageUrl) throw new Error("อัปโหลดสำเร็จแต่ไม่ได้รับ URL รูปภาพจากระบบ");
+    adminElement("question-image-url").value = imageUrl;
+    return imageUrl;
 }
 
 
@@ -1428,6 +1492,13 @@ async function saveAdminQuestion(event) {
     }
 
     try {
+        const selectedImage = adminElement("question-image-file")?.files?.[0];
+        if (selectedImage) {
+            if (saveButton) saveButton.textContent = "กำลังอัปโหลดรูปภาพ...";
+            question.questionImageUrl = await uploadSelectedQuestionImage();
+        }
+
+        if (saveButton) saveButton.textContent = "กำลังบันทึกข้อสอบ...";
         await adminRequest(action, question);
 
         closeQuestionModal();
@@ -1649,6 +1720,27 @@ function setupAdminEvents() {
 
     adminElement("btn-cancel-question")
         ?.addEventListener("click", closeQuestionModal);
+
+    adminElement("question-image-file")
+        ?.addEventListener("change", event => {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            if (file.size > 3 * 1024 * 1024) {
+                event.target.value = "";
+                adminShowFormError("question-form-error", "รูปภาพมีขนาดเกิน 3 MB กรุณาเลือกรูปที่มีขนาดเล็กลง");
+                return;
+            }
+            adminShowFormError("question-form-error", "");
+            renderQuestionImagePreview(URL.createObjectURL(file));
+        });
+
+    adminElement("btn-remove-question-image")
+        ?.addEventListener("click", () => {
+            const input = adminElement("question-image-file");
+            if (input) input.value = "";
+            adminElement("question-image-url").value = "";
+            renderQuestionImagePreview("");
+        });
 
     adminElement("question-form")
         ?.addEventListener("submit", saveAdminQuestion);
